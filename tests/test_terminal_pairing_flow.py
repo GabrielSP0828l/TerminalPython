@@ -159,6 +159,25 @@ class ActivationPairingFlowTest(unittest.TestCase):
         self.assertEqual("terminal-a", self.events["activation"][0]["terminalId"])
         self.assertNotIn("http://backend/terminal/serial/serial-a", session.urls)
 
+    def test_revoked_credential_is_logged_once_while_waiting(self):
+        self.store.install("tdc_revoked")
+        terminal_access_state.set("AUTH_REQUIRED")
+        self.addCleanup(terminal_access_state.set, "OPERATIONAL")
+        session = Session(
+            Response(201, START),
+            Response(200, {"status": "PENDING"}),
+            Response(200, {"status": "PENDING"}),
+            Response(200, {"status": "PENDING"}),
+        )
+        thread = self._thread(session)
+
+        with self.assertLogs(terminal_registration.logger, "WARNING") as logs:
+            for _ in range(3):
+                thread.run()
+
+        revoked = [line for line in logs.output if "credencial recusada" in line]
+        self.assertEqual(1, len(revoked))
+
     def test_unreadable_credential_also_pairs_again(self):
         self.store.install("tdc_existing")
         os.chmod(self.store.path, 0o644)

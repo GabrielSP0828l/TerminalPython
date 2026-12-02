@@ -62,6 +62,7 @@ class ActivationCheckThread(QThread):
         self.session = session
         self.pairing = None
         self.pairing_deadline = 0.0
+        self._last_reason = None
 
     def run(self):
         if not API_URL:
@@ -83,24 +84,33 @@ class ActivationCheckThread(QThread):
             self._status("Sem conexão com o servidor. Tentando novamente...", True)
             logger.warning("Falha ao consultar ativação: %s", error)
 
-    @staticmethod
-    def _credential_usable():
+    def _credential_usable(self):
+        # O worker roda a cada 5 s: cada motivo é registrado uma vez, até mudar.
         try:
             credential = TerminalCredentialStore().load()
         except TerminalCredentialMissing as error:
-            logger.error(
-                "Credencial do dispositivo inutilizável; pareando de novo: %s", error
+            self._log_reason_once(
+                "UNUSABLE", logging.ERROR,
+                "Credencial do dispositivo inutilizável; pareando de novo: %s", error,
             )
             return False
         if not credential:
+            self._last_reason = None
             return False
         if terminal_access_state.get() == "AUTH_REQUIRED":
-            logger.warning(
+            self._log_reason_once(
+                "REJECTED", logging.WARNING,
                 "[TERMINAL-AUTH] credencial recusada pelo backend; "
-                "exibindo código para reprovisionamento"
+                "exibindo código para reprovisionamento",
             )
             return False
+        self._last_reason = None
         return True
+
+    def _log_reason_once(self, reason, level, message, *args):
+        if self._last_reason != reason:
+            self._last_reason = reason
+            logger.log(level, message, *args)
 
     def _pair(self):
         if self.pairing is None or time.monotonic() >= self.pairing_deadline:
