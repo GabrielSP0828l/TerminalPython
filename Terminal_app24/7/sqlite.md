@@ -59,7 +59,8 @@ CREATE TABLE catalog_sync_state (
     singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
     initialized INTEGER NOT NULL DEFAULT 0,
     expected_active_count INTEGER NOT NULL DEFAULT 0,
-    last_sync_at TEXT
+    last_sync_at TEXT,
+    terminal_id TEXT  -- dono do catálogo, gravado no FULL
 );
 ```
 
@@ -102,7 +103,7 @@ O `UNIQUE(codigo_barras)` local é seguro porque há apenas um tenant no catálo
 
 `buscar_por_codigo` usa JOIN com `produto_codigo_barras` e exige código/produto ativos. Qualquer falha causa rollback completo.
 
-`catalog_sync_state` é criado automaticamente. Instalações anteriores começam com `initialized=0`, mesmo que possuam `last_sync.txt` ou produtos residuais, e executam um FULL de migração. FULL e alterações de produtos atualizam marcador/contagem na mesma transação. Antes de usar cursor, `obter_estado_catalogo` exige marcador e igualdade entre `expected_active_count` e o `COUNT(status=1)` real.
+`catalog_sync_state` é criado automaticamente. Instalações anteriores começam com `initialized=0`, mesmo que possuam `last_sync.txt` ou produtos residuais, e executam um FULL de migração. FULL e alterações de produtos atualizam marcador/contagem na mesma transação. Antes de usar cursor, `obter_estado_catalogo` exige marcador e igualdade entre `expected_active_count` e o `COUNT(status=1)` real. Exige também que `catalog_sync_state.terminal_id` seja o Terminal atual: o FULL grava o dono, e catálogo de outro Terminal (reprovisionamento, [[auditoria-bugs#BUG-067 — Credencial revogada deixava a ativação sem QR Code|BUG-067]]) ou sem dono registrado (bancos anteriores à coluna) força FULL SYNC.
 
 ## Cursor de sincronização
 

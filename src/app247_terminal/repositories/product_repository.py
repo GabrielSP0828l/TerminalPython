@@ -118,6 +118,11 @@ class DatabaseProdutos:
             self.cursor.execute(
                 "ALTER TABLE catalog_sync_state ADD COLUMN last_sync_at TEXT"
             )
+        if "terminal_id" not in columns:
+            # Dono do catálogo: reprovisionar para outro Terminal exige FULL SYNC.
+            self.cursor.execute(
+                "ALTER TABLE catalog_sync_state ADD COLUMN terminal_id TEXT"
+            )
         self.cursor.execute("""
             INSERT OR IGNORE INTO catalog_sync_state (
                 singleton_id, initialized, expected_active_count, last_sync_at
@@ -234,18 +239,23 @@ class DatabaseProdutos:
         ).fetchone()
         return {"total": total, "ativos": ativos}
 
-    def obter_estado_catalogo(self):
+    def obter_estado_catalogo(self, terminal_id=None):
+        """``terminal_id``: exige que o catálogo tenha vindo desse Terminal."""
         counts = self.contar_produtos()
         row = self.cursor.execute("""
-            SELECT initialized, expected_active_count, last_sync_at
+            SELECT initialized, expected_active_count, last_sync_at, terminal_id
             FROM catalog_sync_state WHERE singleton_id = 1
         """).fetchone()
         initialized = bool(row and row[0])
         expected = row[1] if row else 0
         last_sync_at = row[2] if row else None
-        consistent = initialized and expected == counts["ativos"]
+        owner = row[3] if row else None
+        owner_matches = terminal_id is None or owner == str(terminal_id)
+        consistent = initialized and owner_matches and expected == counts["ativos"]
         if not initialized:
             reason = "FULL SYNC ainda não confirmado"
+        elif not owner_matches:
+            reason = "catálogo de outro Terminal ou sem dono registrado"
         elif expected != counts["ativos"]:
             reason = (
                 f"contagem ativa divergente: esperada={expected} "
@@ -286,7 +296,7 @@ class DatabaseProdutos:
             "desativados": len(ativos - recebidos),
         }
 
-    def aplicar_sync(self, full_sync, changes, sync_at=None):
+    def aplicar_sync(self, full_sync, changes, sync_at=None, terminal_id=None):
         try:
             self.cursor.execute("BEGIN")
             if full_sync:
@@ -310,9 +320,15 @@ class DatabaseProdutos:
                 UPDATE catalog_sync_state
                 SET initialized = CASE WHEN ? THEN 1 ELSE initialized END,
                     expected_active_count = ?,
-                    last_sync_at = COALESCE(?, last_sync_at)
+                    last_sync_at = COALESCE(?, last_sync_at),
+                    terminal_id = CASE WHEN ? THEN COALESCE(?, terminal_id)
+                                       ELSE terminal_id END
                 WHERE singleton_id = 1
-            """, (1 if full_sync else 0, active_count, sync_at))
+            """, (
+                1 if full_sync else 0, active_count, sync_at,
+                1 if full_sync else 0,
+                str(terminal_id) if terminal_id is not None else None,
+            ))
             self.conn.commit()
             return {
                 "upserts": upserts,

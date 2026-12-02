@@ -15,6 +15,7 @@ from app247_terminal.services.terminal_auth import TerminalCredentialStore
 
 SYNC_1 = "2026-08-24T17:00:00.123Z"
 SYNC_2 = "2026-08-24T17:05:00.456Z"
+SYNC_3 = "2026-08-24T17:10:00.789Z"
 
 
 def product(product_id="product-1", code="111", price=4.0, active=True):
@@ -290,6 +291,51 @@ class ProductSyncTest(unittest.TestCase):
             database = DatabaseProdutos(root / "db" / "terminal.db")
             self.assertTrue(database.obter_estado_catalogo()["consistent"])
             database.close()
+
+    def test_catalog_of_another_terminal_forces_full_sync(self):
+        # Reprovisionado para outro Terminal (BUG-067): o catálogo e o cursor antigos
+        # pertencem a outro cadastro e não podem servir de base para incremental.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            service = self.make_service(root, [
+                FakeResponse(response(SYNC_1, True, [upsert(product())])),
+                FakeResponse(response(SYNC_2, True, [upsert(product("product-2", "222"))])),
+            ])
+            self.assertTrue(service.sincronizar_produtos())
+            Terminal.from_dict({
+                "terminalId": "terminal-b", "ativo": True, "activated": True,
+            }).save(service.terminal_path)
+
+            self.assertTrue(service.sincronizar_produtos())
+
+            self.assertNotIn("lastSync", service.session.calls[1]["params"])
+            self.assertEqual("terminal-b", service.session.calls[1]["params"]["uuidTerminal"])
+            database = DatabaseProdutos(root / "db" / "terminal.db")
+            self.assertTrue(database.obter_estado_catalogo("terminal-b")["consistent"])
+            self.assertFalse(database.obter_estado_catalogo("terminal-a")["consistent"])
+            self.assertEqual(1, database.contar_produtos()["ativos"])
+            database.close()
+
+    def test_catalog_without_owner_runs_one_full_sync(self):
+        # Bancos anteriores à coluna terminal_id: um FULL registra o dono.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            service = self.make_service(root, [
+                FakeResponse(response(SYNC_1, True, [upsert(product())])),
+                FakeResponse(response(SYNC_2, True, [upsert(product())])),
+                FakeResponse(response(SYNC_3, False, [])),
+            ])
+            self.assertTrue(service.sincronizar_produtos())
+            database = DatabaseProdutos(root / "db" / "terminal.db")
+            database.cursor.execute("UPDATE catalog_sync_state SET terminal_id = NULL")
+            database.conn.commit()
+            database.close()
+
+            self.assertTrue(service.sincronizar_produtos())
+            self.assertTrue(service.sincronizar_produtos())
+
+            self.assertNotIn("lastSync", service.session.calls[1]["params"])
+            self.assertEqual(SYNC_2, service.session.calls[2]["params"]["lastSync"])
 
     def test_offline_or_invalid_response_preserves_cache_and_cursor(self):
         with tempfile.TemporaryDirectory() as directory:

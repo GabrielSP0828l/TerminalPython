@@ -107,10 +107,10 @@ class SyncService:
             return database_cursor
         return self._read_legacy_cursor()
 
-    def get_cache_state(self):
+    def get_cache_state(self, terminal_id=None):
         database = self.database_factory(self.db_path)
         try:
-            return database.obter_estado_catalogo()
+            return database.obter_estado_catalogo(terminal_id)
         finally:
             database.close()
 
@@ -248,7 +248,7 @@ class SyncService:
         endpoint = "/produtos/sync"
 
         try:
-            cache_state = self.get_cache_state()
+            cache_state = self.get_cache_state(terminal.terminalId)
             persisted_cursor = self.get_last_sync()
             last_sync = persisted_cursor if cache_state["consistent"] else None
             logger.info(
@@ -307,7 +307,9 @@ class SyncService:
 
             database = self.database_factory(self.db_path)
             try:
-                result = database.aplicar_sync(full_sync, changes, sync_at)
+                result = database.aplicar_sync(
+                    full_sync, changes, sync_at, terminal_id=terminal.terminalId
+                )
             finally:
                 database.close()
 
