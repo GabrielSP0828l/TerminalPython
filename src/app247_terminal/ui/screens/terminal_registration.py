@@ -283,7 +283,7 @@ class CadastroTerminalScreen(QWidget):
         self._aplicar_layout_responsivo(self.width(), self.height())
 
     def _mostrar_pareamento(self, pairing):
-        """QR e código vêm do backend; sem sessão ativa, a tela só mostra o serial."""
+        """QR e código vêm do backend; sem sessão ativa, só o loader aparece."""
         self.pairing_code = pairing["code"] if pairing else None
         if pairing:
             qr = qrcode.QRCode(version=1, box_size=10, border=2)
@@ -302,18 +302,11 @@ class CadastroTerminalScreen(QWidget):
         self.qr_label.setVisible(bool(pairing))
         self.qr_loader.setVisible(not pairing)
 
-        if self.pairing_code:
-            code_line = f"Código de pareamento: {self.pairing_code}\n"
-        elif self._credential_available():
-            code_line = ""
-        else:
-            code_line = ""
+        # Serial, MAC e IP só vão ao backend no pedido de pareamento; na tela, só o código.
         self.info_label.setText(
-            code_line
-            + f"Serial: {self.device_info['serialNumber']}\n"
-            f"MAC: {self.device_info['macAddress']}  •  "
-            f"IP: {self.device_info['ipAddress']}"
+            f"Código de pareamento: {self.pairing_code}" if self.pairing_code else ""
         )
+        self.info_label.setVisible(bool(self.pairing_code))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

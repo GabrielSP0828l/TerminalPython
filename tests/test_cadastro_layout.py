@@ -35,6 +35,7 @@ class CadastroTerminalLayoutTest(unittest.TestCase):
         self.assertTrue(screen.qr_loader.is_running)
         self.assertEqual(texts.ACTIVATION_WAITING, screen.status_label.text())
         self.assertNotIn("Gerando", screen.info_label.text())
+        self.assertFalse(screen.info_label.isVisible())
         screen.close()
 
     def test_real_qr_replaces_loader_at_300px_in_portrait(self):
@@ -48,6 +49,8 @@ class CadastroTerminalLayoutTest(unittest.TestCase):
         pixmap = screen.qr_label.pixmap()
         self.assertEqual((300, 300), (pixmap.width(), pixmap.height()))
         self.assertIn("ABC123", screen.info_label.text())
+        for hidden in ("Serial", "MAC", "IP"):
+            self.assertNotIn(hidden, screen.info_label.text())
         self._assert_components_inside_screen(screen)
         screen.close()
 
