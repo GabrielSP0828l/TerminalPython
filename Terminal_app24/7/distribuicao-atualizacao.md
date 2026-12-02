@@ -169,6 +169,15 @@ barra de título e a entrada na barra de tarefas das janelas `app_id
 app247-terminal`, inclusive dos avisos. Assim o toque não alcança o botão de
 minimizar (BUG-064). `APP247_LABWC_KIOSK_RULE=false` desliga a regra.
 
+## Release 1.0.10
+
+Preparada em 1º de dezembro de 2026 sobre a 1.0.9, com ajustes da tela de
+reprovisionamento vistos no campo (BUG-067): a ativação mostra só o código de
+pareamento (sem serial, MAC e IP), a faixa de status não pisca mais e o aviso
+de credencial recusada sai uma vez no log. Sem mudanças de instalação ou de
+dados. Build e instalação como na 1.0.9, com `APP247_INSTALL_VERSION=1.0.10`
+(o `install.sh` rodando da árvore de código não tem arquivo `VERSION`).
+
 ## Release 1.0.9
 
 Preparada em 1º de dezembro de 2026 sobre a 1.0.8, para levar ao campo a
