@@ -169,6 +169,23 @@ barra de título e a entrada na barra de tarefas das janelas `app_id
 app247-terminal`, inclusive dos avisos. Assim o toque não alcança o botão de
 minimizar (BUG-064). `APP247_LABWC_KIOSK_RULE=false` desliga a regra.
 
+## Release 1.0.12
+
+Preparada em 1º de dezembro de 2026 sobre a 1.0.11:
+
+- tela inicial "TERMINAL INDISPONÍVEL" sem catálogo ou sem maquininha;
+- "Ativado como <Terminal> · <Condomínio>" depois do pareamento (exige o
+  backend com `terminalNome`/`condominioNome` no claim; sem ele, mensagem
+  genérica);
+- credencial recusada com compra pendente mostra QR e só aceita o mesmo
+  Terminal (BUG-067);
+- 401 repetido aparece uma vez no log; bootstrap diz "recusou a credencial";
+- `install.sh` da árvore de código lê a versão de `version.py`.
+
+Sem mudanças de dados. Instalação: `sudo scripts/install.sh` e
+`sudo scripts/install.sh --activate` em `~/app247-src-1.0.12` (a partir desta
+versão sem `APP247_INSTALL_VERSION`).
+
 ## Release 1.0.11
 
 Preparada em 1º de dezembro de 2026 sobre a 1.0.10. O catálogo local passa a
