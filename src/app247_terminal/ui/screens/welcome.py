@@ -82,6 +82,14 @@ class TelaBemVindos(QWidget):
         self._scan_reset.setInterval(self.SCAN_RESET_MS)
         self._scan_reset.timeout.connect(self._descartar_leitura)
         self.parent.compra_session.state_changed.connect(self._checkout_state_changed)
+        self.venda_disponivel = True
+        self._checkout_state = None
+
+        self.aviso_indisponivel = QLabel(texts.UNAVAILABLE_MESSAGE)
+        self.aviso_indisponivel.setObjectName("welcomeUnavailable")
+        self.aviso_indisponivel.setAlignment(Qt.AlignCenter)
+        self.aviso_indisponivel.setWordWrap(True)
+        self.aviso_indisponivel.hide()
 
         layout_cartao.addStretch(1)
         layout_cartao.addWidget(self.logo, stretch=3)
@@ -89,6 +97,7 @@ class TelaBemVindos(QWidget):
         layout_cartao.addWidget(titulo)
         layout_cartao.addWidget(self.relogio)
         layout_cartao.addWidget(self.botao_entrar)
+        layout_cartao.addWidget(self.aviso_indisponivel)
         layout_cartao.addStretch(1)
 
         layout_principal.addWidget(self.card)
@@ -126,6 +135,9 @@ class TelaBemVindos(QWidget):
         terminal = getattr(self.parent, "terminal", None)
         if terminal is None:
             return
+        if not self.venda_disponivel:
+            logger.info("[WELCOME] leitura descartada; terminal indisponível para venda")
+            return
         self.parent.setCurrentWidget(terminal)
         if self.parent.stacked_widget.currentWidget() is not terminal:
             logger.info("[WELCOME] leitura descartada; compra indisponível")
@@ -134,10 +146,27 @@ class TelaBemVindos(QWidget):
         terminal.readProduct()
 
     def _checkout_state_changed(self, state):
-        if state == "RECONCILIATION_PENDING":
-            self.botao_entrar.setText("VERIFICANDO COMPRA ANTERIOR")
+        self._checkout_state = state
+        self._atualizar_botao()
+
+    def definir_venda_disponivel(self, disponivel):
+        """Sem catálogo ou sem maquininha, o cliente não começa uma compra fadada a falhar."""
+        disponivel = bool(disponivel)
+        if disponivel == self.venda_disponivel:
+            return
+        self.venda_disponivel = disponivel
+        self._atualizar_botao()
+
+    def _atualizar_botao(self):
+        if self._checkout_state == "RECONCILIATION_PENDING":
+            text = "VERIFICANDO COMPRA ANTERIOR"
+        elif not self.venda_disponivel:
+            text = texts.WELCOME_UNAVAILABLE_BUTTON
         else:
-            self.botao_entrar.setText("TOQUE PARA COMEÇAR")
+            text = "TOQUE PARA COMEÇAR"
+        self.botao_entrar.setText(text)
+        self.botao_entrar.setEnabled(self.venda_disponivel)
+        self.aviso_indisponivel.setVisible(not self.venda_disponivel)
 
     def atualizarRelogio(self):
         self.relogio.setText(datetime.now().strftime(texts.WELCOME_CLOCK_FORMAT))

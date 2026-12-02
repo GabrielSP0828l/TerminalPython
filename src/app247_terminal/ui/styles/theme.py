@@ -383,6 +383,10 @@ class Theme:
                 color: {Colors.TEXT_PRIMARY}; font-size: {FontSize.DISPLAY}px;
                 font-weight: {FontWeight.MEDIUM};
             }}
+            QLabel#welcomeUnavailable {{
+                color: {Colors.TEXT_SECONDARY}; font-size: {FontSize.H3}px;
+                font-weight: {FontWeight.MEDIUM};
+            }}
         """
 
     @classmethod

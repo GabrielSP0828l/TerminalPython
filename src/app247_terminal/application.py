@@ -132,6 +132,11 @@ class MainWindow(QMainWindow):
         self.device_auth_guard_timer.setInterval(1000)
         self.device_auth_guard_timer.timeout.connect(self._guard_device_auth)
         self.device_auth_guard_timer.start()
+        self._sale_unavailable_reasons = ()
+        self.sale_availability_timer = QTimer(self)
+        self.sale_availability_timer.setInterval(2000)
+        self.sale_availability_timer.timeout.connect(self._atualizar_disponibilidade_venda)
+        self.sale_availability_timer.start()
 
         self.setWindowTitle("24/7 Terminal")
         # Telas com card central não pintam a própria margem; sem isto a
@@ -321,6 +326,29 @@ class MainWindow(QMainWindow):
     def restart_requested(self):
         """Encerramento que deve voltar sozinho (systemd reabre código != 0)."""
         return self._restart_requested
+
+    def _motivos_venda_indisponivel(self):
+        """Só bloqueia com causa confirmada; estado ainda desconhecido não bloqueia."""
+        reasons = []
+        if self.payment_configured is False:
+            reasons.append("PAYMENT_NOT_CONFIGURED")
+        sync_service = getattr(self, "sync_service", None)
+        if sync_service is not None and sync_service.active_products == 0:
+            reasons.append("EMPTY_CATALOG")
+        return tuple(reasons)
+
+    def _atualizar_disponibilidade_venda(self):
+        reasons = self._motivos_venda_indisponivel()
+        if reasons != self._sale_unavailable_reasons:
+            self._sale_unavailable_reasons = reasons
+            if reasons:
+                logging.getLogger(__name__).warning(
+                    "[SALE] terminal indisponível para venda motivos=%s",
+                    ",".join(reasons),
+                )
+            else:
+                logging.getLogger(__name__).info("[SALE] terminal disponível para venda")
+        self.welcome.definir_venda_disponivel(not reasons)
 
     def _build_state_screen(self, title_text, message_text):
         """Tela de bloqueio no tema: logotipo, título e mensagem centralizados."""

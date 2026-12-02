@@ -114,5 +114,45 @@ class DeviceAccessRecoveryTest(unittest.TestCase):
         app.setCurrentWidget.assert_not_called()
 
 
+class SaleAvailabilityTest(unittest.TestCase):
+    def host(self, payment_configured=None, active_products=None, with_sync=True):
+        return SimpleNamespace(
+            payment_configured=payment_configured,
+            sync_service=(
+                SimpleNamespace(active_products=active_products) if with_sync else None
+            ),
+            _sale_unavailable_reasons=(),
+            welcome=MagicMock(),
+            _motivos_venda_indisponivel=lambda: MainWindow._motivos_venda_indisponivel(app),
+        )
+
+    def evaluate(self, **kwargs):
+        global app
+        app = self.host(**kwargs)
+        MainWindow._atualizar_disponibilidade_venda(app)
+        return app
+
+    def test_unknown_state_keeps_sale_available(self):
+        for kwargs in ({}, {"with_sync": False}):
+            with self.subTest(**kwargs):
+                app = self.evaluate(**kwargs)
+                app.welcome.definir_venda_disponivel.assert_called_once_with(True)
+
+    def test_missing_card_reader_or_empty_catalog_blocks_sale(self):
+        for kwargs, reasons in (
+            ({"payment_configured": False, "active_products": 5}, ("PAYMENT_NOT_CONFIGURED",)),
+            ({"payment_configured": True, "active_products": 0}, ("EMPTY_CATALOG",)),
+            ({"payment_configured": False, "active_products": 0},
+             ("PAYMENT_NOT_CONFIGURED", "EMPTY_CATALOG")),
+        ):
+            with self.subTest(reasons=reasons):
+                app = self.evaluate(**kwargs)
+                app.welcome.definir_venda_disponivel.assert_called_once_with(False)
+                self.assertEqual(reasons, app._sale_unavailable_reasons)
+
+
+app = None
+
+
 if __name__ == "__main__":
     unittest.main()

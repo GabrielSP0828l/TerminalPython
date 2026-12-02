@@ -110,6 +110,7 @@ RECOVERY_CONFIRMING_TITLE = "Confirmando seu pagamento"
 RECOVERY_CONFIRMING_MESSAGE = "Aguarde um momento."
 UNAVAILABLE_TITLE = "Terminal indisponível"
 UNAVAILABLE_MESSAGE = "Chame um atendente."
+WELCOME_UNAVAILABLE_BUTTON = "TERMINAL INDISPONÍVEL"
 
 # --- Offline ----------------------------------------------------------------
 OFFLINE_TITLE = "SEM CONEXÃO"

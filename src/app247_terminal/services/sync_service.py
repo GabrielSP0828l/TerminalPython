@@ -60,6 +60,8 @@ class SyncService:
         # durante a construção do serviço/UI.
         self.last_successful_sync_at = self._read_legacy_cursor()
         self.last_sync_error = None
+        # Produtos ativos após o último commit; None até a primeira sync (desconhecido).
+        self.active_products = None
 
     @staticmethod
     def _utc_now():
@@ -317,6 +319,7 @@ class SyncService:
                 "[SYNC] commit OK; produtosAtivos=%s",
                 result["active_products"],
             )
+            self.active_products = result["active_products"]
             try:
                 self.save_last_sync(sync_at)
             except OSError as error:

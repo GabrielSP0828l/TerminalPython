@@ -57,6 +57,21 @@ class WelcomeScanTest(unittest.TestCase):
         self.assertIs(self.welcome, self.host.stacked_widget.currentWidget())
         self.assertTrue(self.terminal.carrinho.vazio())
 
+    def test_unavailable_terminal_blocks_button_and_scan(self):
+        self.welcome.definir_venda_disponivel(False)
+
+        self.assertFalse(self.welcome.botao_entrar.isEnabled())
+        self.assertEqual("TERMINAL INDISPONÍVEL", self.welcome.botao_entrar.text())
+        self.assertFalse(self.welcome.aviso_indisponivel.isHidden())
+        self._scan("789")
+        self.assertIs(self.welcome, self.host.stacked_widget.currentWidget())
+        self.assertTrue(self.terminal.carrinho.vazio())
+
+        self.welcome.definir_venda_disponivel(True)
+        self.assertTrue(self.welcome.botao_entrar.isEnabled())
+        self.assertEqual("TOQUE PARA COMEÇAR", self.welcome.botao_entrar.text())
+        self.assertTrue(self.welcome.aviso_indisponivel.isHidden())
+
     def test_scan_during_pending_payment_does_not_start_purchase(self):
         session = self.host.compra_session
         session.start_if_needed()
