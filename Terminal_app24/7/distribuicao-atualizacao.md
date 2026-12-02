@@ -169,6 +169,18 @@ barra de título e a entrada na barra de tarefas das janelas `app_id
 app247-terminal`, inclusive dos avisos. Assim o toque não alcança o botão de
 minimizar (BUG-064). `APP247_LABWC_KIOSK_RULE=false` desliga a regra.
 
+## Release 1.0.9
+
+Preparada em 1º de dezembro de 2026 sobre a 1.0.8, para levar ao campo a
+correção do BUG-067: com a credencial revogada, a tela de ativação volta a
+mostrar QR e código para o admin reprovisionar pelo app administrativo, sem
+SSH. Sem mudanças de instalação ou de dados. Build e instalação como na 1.0.8:
+código copiado para `~/app247-src-1.0.9` no Raspberry, `scripts/build.sh`
+com o venv ARM64 existente e `install.sh` seguido de `install.sh --activate`.
+
+Validação de campo pendente: BUG-067 (o QR aparece na tela "Credencial
+revogada" e o pareamento libera a venda).
+
 ## Release 1.0.8
 
 Preparada em 25 de novembro de 2026 sobre a 1.0.7, para levar ao campo o
