@@ -20,6 +20,17 @@ class TerminalPairingExpired(RuntimeError):
     """Sessão de pareamento expirada ou já usada: é preciso pedir um novo código."""
 
 
+class TerminalPairingWrongTerminal(RuntimeError):
+    """Código aprovado em outro Terminal enquanto este guarda uma compra pendente."""
+
+    def __init__(self, expected, received):
+        self.expected = expected
+        self.received = received
+        super().__init__(
+            f"Pareamento aprovado para {received}; esperado {expected}"
+        )
+
+
 class TerminalCredentialStore:
     """Armazena a credencial bruta somente no dispositivo, com troca atomica."""
 
@@ -174,7 +185,8 @@ def start_pairing(device_info, base_url, session, timeout=5):
     }
 
 
-def claim_pairing(pairing_token, base_url, session, store=None, timeout=5):
+def claim_pairing(pairing_token, base_url, session, store=None, timeout=5,
+                  expected_terminal_id=None):
     """Troca o código aprovado pela credencial individual.
 
     Devolve ``None`` enquanto o admin não confirmou o código. Depois da aprovação, instala
@@ -198,6 +210,11 @@ def claim_pairing(pairing_token, base_url, session, store=None, timeout=5):
     credential = payload.get("credential")
     if not credential:
         raise ValueError("Pareamento concluído sem credencial")
+    if (expected_terminal_id is not None
+            and str(payload["terminalId"]) != str(expected_terminal_id)):
+        # Compra pendente pertence ao Terminal antigo: trocar de identidade agora a
+        # deixaria sem quem a reconcilie. A credencial recebida não é instalada.
+        raise TerminalPairingWrongTerminal(expected_terminal_id, str(payload["terminalId"]))
     (store or TerminalCredentialStore()).install(credential)
     return {
         "terminalId": str(payload["terminalId"]),

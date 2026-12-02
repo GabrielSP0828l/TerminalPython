@@ -126,6 +126,14 @@ ACTIVATION_CREDENTIAL_REVOKED = (
     "Credencial revogada ou inválida. No app administrativo, escaneie o "
     "novo QR Code para reprovisionar."
 )
+ACTIVATION_PENDING_PAYMENT = (
+    "Há uma compra pendente. No app administrativo, escaneie o QR Code no "
+    "mesmo Terminal para concluí-la."
+)
+ACTIVATION_WRONG_TERMINAL = (
+    "Código aprovado em outro Terminal. Há uma compra pendente: aprove o novo "
+    "código no mesmo Terminal."
+)
 ACTIVATION_NO_PERMISSION = (
     "Terminal sem permissão operacional. Contate o administrador."
 )

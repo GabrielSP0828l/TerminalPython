@@ -114,6 +114,42 @@ class DeviceAccessRecoveryTest(unittest.TestCase):
         app.setCurrentWidget.assert_not_called()
 
 
+class PendingPaymentReprovisioningTest(unittest.TestCase):
+    def setUp(self):
+        terminal_access_state.set("AUTH_REQUIRED")
+        self.addCleanup(terminal_access_state.set, "OPERATIONAL")
+
+    def host(self, terminal_id="terminal-a"):
+        cadastro = MagicMock()
+        cadastro.activation_timer.isActive.return_value = False
+        stacked = MagicMock()
+        stacked.currentWidget.return_value = object()
+        return SimpleNamespace(
+            current_terminal_id=lambda: terminal_id,
+            cadastro_terminal=cadastro,
+            stacked_widget=stacked,
+            identity_recovery_screen=object(),
+            _show_identity_recovery=MagicMock(),
+        )
+
+    def test_shows_qr_requiring_same_terminal(self):
+        app = self.host()
+        with patch("app247_terminal.application.QTimer"):
+            MainWindow._mostrar_reprovisionamento_com_pagamento(app)
+        app.cadastro_terminal.exigir_mesmo_terminal.assert_called_once_with("terminal-a")
+        app.cadastro_terminal.activation_timer.start.assert_called_once()
+        app.stacked_widget.setCurrentWidget.assert_called_once_with(app.cadastro_terminal)
+
+    def test_unknown_terminal_stays_blocked(self):
+        app = self.host(terminal_id=None)
+        MainWindow._mostrar_reprovisionamento_com_pagamento(app)
+        app._show_identity_recovery.assert_called_once_with(blocked=True)
+        app.cadastro_terminal.exigir_mesmo_terminal.assert_not_called()
+        app.stacked_widget.setCurrentWidget.assert_called_once_with(
+            app.identity_recovery_screen
+        )
+
+
 class SaleAvailabilityTest(unittest.TestCase):
     def host(self, payment_configured=None, active_products=None, with_sync=True):
         return SimpleNamespace(

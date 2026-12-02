@@ -791,7 +791,7 @@ Com o app 1.0.6 instalado e operando, o terminal parou na noite de 24/11. No dia
 - **Log repetido (1.0.9):** o aviso `[TERMINAL-AUTH] credencial recusada…` saía a cada 5 s; agora sai uma vez por bloqueio (e de novo só se o motivo mudar).
 - **Catálogo do Terminal antigo (1.0.10, campo):** reprovisionado para outro Terminal (`bacc1e59…` → `e6823483…`), o app reiniciou como previsto, mas a sync seguiu incremental com o cursor e os 14 produtos do cadastro anterior. Agora `catalog_sync_state.terminal_id` registra o dono do catálogo no FULL; dono diferente ou ausente força FULL SYNC.
 - **Log com credencial recusada:** heartbeat, socket de pagamento, telemetria e bootstrap repetiam o 401 a cada 30–60 s, e o bootstrap dizia `backend indisponível`. Agora `services/repeated_log.py` registra cada falha uma vez (repetições em DEBUG, fora do log em arquivo, que é INFO) e volta a registrar depois de um sucesso; o bootstrap diz `backend recusou a credencial status=… code=…`.
-- **Fora do escopo:** credencial recusada com pagamento pendente continua na tela "Terminal indisponível", sem QR.
+- **Com compra pendente:** em vez de "Terminal indisponível" sem saída, a ativação mostra o QR com "Há uma compra pendente…" e só aceita o pareamento do mesmo `terminalId` da compra (`claim_pairing(expected_terminal_id=…)`). Código aprovado em outro Terminal é recusado sem instalar a credencial recebida, e um novo código aparece. Aprovado no mesmo Terminal, a compra segue para a reconciliação com a credencial nova. Sem `terminalId` conhecido, a tela continua bloqueada.
 - **Testes:** `tests/test_terminal_pairing_flow.py`, `tests/test_device_access_recovery.py`, `tests/test_main_cli_lifecycle.py`.
 
 ## BUG-031 — Heartbeat opaco, sem confirmação do backend

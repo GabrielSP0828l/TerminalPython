@@ -215,8 +215,7 @@ class MainWindow(QMainWindow):
                 "[PAYMENT-RECOVERY] pagamento preservado; credencial do "
                 "equipamento precisa ser reprovisionada antes da reconciliacao"
             )
-            self._show_identity_recovery(blocked=True)
-            self.stacked_widget.setCurrentWidget(self.identity_recovery_screen)
+            self._mostrar_reprovisionamento_com_pagamento()
         elif Terminal.is_activated() and credential_available:
             self.iniciar_operacao_terminal()
             self.stacked_widget.setCurrentWidget(self.welcome)
@@ -250,6 +249,12 @@ class MainWindow(QMainWindow):
             return
         self._probe_device_access()
         self._set_checkout_interactions_enabled(False)
+        if (state == "AUTH_REQUIRED"
+                and TerminalResetPolicy.has_unresolved_payment(self.compra_session)):
+            # Credencial recusada: o QR reprovisiona o mesmo Terminal e a compra é
+            # reconciliada depois, com a credencial nova.
+            self._mostrar_reprovisionamento_com_pagamento()
+            return
         if TerminalResetPolicy.has_unresolved_payment(self.compra_session):
             if self.stacked_widget.currentWidget() is not self.identity_recovery_screen:
                 logging.getLogger(__name__).error(
@@ -260,6 +265,8 @@ class MainWindow(QMainWindow):
             self._show_identity_recovery(blocked=True)
             self.stacked_widget.setCurrentWidget(self.identity_recovery_screen)
             return
+        # Sem compra pendente, qualquer Terminal aprovado serve.
+        self.cadastro_terminal.exigir_mesmo_terminal(None)
         message = (
             texts.ACTIVATION_CREDENTIAL_REVOKED
             if state == "AUTH_REQUIRED"
@@ -271,6 +278,27 @@ class MainWindow(QMainWindow):
                 self.cadastro_terminal.POLL_INTERVAL_MS
             )
         self.stacked_widget.setCurrentWidget(self.cadastro_terminal)
+
+    def _mostrar_reprovisionamento_com_pagamento(self):
+        terminal_id = self.current_terminal_id()
+        if not terminal_id:
+            # Sem saber de qual Terminal é a compra, não há como exigir o mesmo.
+            self._show_identity_recovery(blocked=True)
+            self.stacked_widget.setCurrentWidget(self.identity_recovery_screen)
+            return
+        self.cadastro_terminal.exigir_mesmo_terminal(terminal_id)
+        self.cadastro_terminal._atualizar_status(texts.ACTIVATION_PENDING_PAYMENT, True)
+        if not self.cadastro_terminal.activation_timer.isActive():
+            self.cadastro_terminal.activation_timer.start(
+                self.cadastro_terminal.POLL_INTERVAL_MS
+            )
+            QTimer.singleShot(0, self.cadastro_terminal.verificar_ativacao)
+        if self.stacked_widget.currentWidget() is not self.cadastro_terminal:
+            logging.getLogger(__name__).error(
+                "[TERMINAL-AUTH] pagamento preservado; aguardando reprovisionamento "
+                "do mesmo Terminal terminalId=%s", terminal_id,
+            )
+            self.stacked_widget.setCurrentWidget(self.cadastro_terminal)
 
     def _probe_device_access(self):
         """Reconsulta o bootstrap enquanto bloqueado, sem exigir reinício."""

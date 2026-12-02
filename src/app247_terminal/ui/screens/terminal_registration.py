@@ -24,6 +24,7 @@ from app247_terminal.services.terminal_auth import (
     TerminalCredentialMissing,
     TerminalCredentialStore,
     TerminalPairingExpired,
+    TerminalPairingWrongTerminal,
     claim_pairing,
     start_pairing,
 )
@@ -63,6 +64,8 @@ class ActivationCheckThread(QThread):
         self.pairing = None
         self.pairing_deadline = 0.0
         self._last_reason = None
+        # Com compra pendente, só aceita o pareamento do mesmo Terminal.
+        self.expected_terminal_id = None
 
     def run(self):
         if not API_URL:
@@ -120,8 +123,19 @@ class ActivationCheckThread(QThread):
 
         try:
             activation = claim_pairing(
-                self.pairing["pairingToken"], API_URL, self.session, TerminalCredentialStore()
+                self.pairing["pairingToken"], API_URL, self.session,
+                TerminalCredentialStore(),
+                expected_terminal_id=self.expected_terminal_id,
             )
+        except TerminalPairingWrongTerminal as error:
+            logger.error(
+                "[TERMINAL-AUTH] pareamento recusado: compra pendente do Terminal %s, "
+                "código aprovado no Terminal %s", error.expected, error.received,
+            )
+            self.pairing = None
+            self._emit_pairing(None)
+            self._status(texts.ACTIVATION_WRONG_TERMINAL, True)
+            return
         except TerminalPairingExpired:
             logger.info("Código de pareamento expirado; gerando outro")
             self.pairing = None
@@ -130,7 +144,9 @@ class ActivationCheckThread(QThread):
             return
 
         if activation is None:
-            if terminal_access_state.get() == "AUTH_REQUIRED":
+            if self.expected_terminal_id is not None:
+                self._status(texts.ACTIVATION_PENDING_PAYMENT, True)
+            elif terminal_access_state.get() == "AUTH_REQUIRED":
                 # Mesma mensagem que a janela mantém na tela: alternar textos piscava.
                 self._status(texts.ACTIVATION_CREDENTIAL_REVOKED, True)
             else:
@@ -207,6 +223,10 @@ class CadastroTerminalScreen(QWidget):
         if not Terminal.is_activated():
             self.activation_timer.start(self.POLL_INTERVAL_MS)
             QTimer.singleShot(0, self.verificar_ativacao)
+
+    def exigir_mesmo_terminal(self, terminal_id):
+        """Compra pendente: o reprovisionamento precisa manter este ``terminalId``."""
+        self.activation_worker.expected_terminal_id = terminal_id
 
     def _carregar_estilo(self):
         self.setStyleSheet(Theme.activation_stylesheet())
@@ -389,7 +409,7 @@ class CadastroTerminalScreen(QWidget):
         if self.activation_worker.isRunning():
             return
 
-        if not credential_rejected:
+        if not credential_rejected and self.activation_worker.expected_terminal_id is None:
             self._atualizar_status(texts.ACTIVATION_WAITING, False, state="loading")
         self.activation_worker.start()
 
@@ -427,6 +447,7 @@ class CadastroTerminalScreen(QWidget):
             return
 
         self.activation_timer.stop()
+        self.exigir_mesmo_terminal(None)
         self._atualizar_status("Terminal ativado com sucesso.", False, state="success")
         if reprovisioning and hasattr(self.parent_app, "concluir_reprovisionamento"):
             # A janela decide: pode haver serviços rodando e pagamento a reconciliar.

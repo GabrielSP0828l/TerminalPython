@@ -204,6 +204,37 @@ class ActivationPairingFlowTest(unittest.TestCase):
         terminal_registration.CadastroTerminalScreen.verificar_ativacao(screen)
         screen.activation_worker.start.assert_not_called()
 
+    def test_pending_payment_refuses_code_approved_for_other_terminal(self):
+        # Compra pendente do terminal-a: aprovar o código no terminal-b deixaria a
+        # compra sem quem a reconcilie. A credencial recebida não é instalada.
+        self.store.install("tdc_revoked")
+        terminal_access_state.set("AUTH_REQUIRED")
+        self.addCleanup(terminal_access_state.set, "OPERATIONAL")
+        session = Session(
+            Response(201, START),
+            Response(200, dict(PAIRED, terminalId="terminal-b")),
+        )
+        thread = self._thread(session)
+        thread.expected_terminal_id = "terminal-a"
+
+        thread.run()
+
+        self.assertEqual("tdc_revoked", self.store.load())
+        self.assertEqual([], self.events["activation"])
+        self.assertIsNone(thread.pairing)
+        self.assertIsNone(self.events["pairing"][-1])
+        self.assertEqual(texts.ACTIVATION_WRONG_TERMINAL, self.events["status"][-1])
+
+    def test_pending_payment_accepts_same_terminal(self):
+        session = Session(Response(201, START), Response(200, PAIRED))
+        thread = self._thread(session)
+        thread.expected_terminal_id = "terminal-a"
+
+        thread.run()
+
+        self.assertEqual("tdc_individual", self.store.load())
+        self.assertEqual("terminal-a", self.events["activation"][0]["terminalId"])
+
     def test_offline_backend_keeps_waiting(self):
         class Offline:
             def post(self, *args, **kwargs):
