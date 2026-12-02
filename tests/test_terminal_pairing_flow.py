@@ -10,6 +10,7 @@ from PyQt5.QtWidgets import QApplication
 
 from app247_terminal.services.backend_client import terminal_access_state
 from app247_terminal.services.terminal_auth import TerminalCredentialStore
+from app247_terminal.ui import texts
 from app247_terminal.ui.screens import terminal_registration
 from app247_terminal.ui.screens.terminal_registration import ActivationCheckThread
 
@@ -150,6 +151,8 @@ class ActivationPairingFlowTest(unittest.TestCase):
         self.assertEqual("K7Q4-MZ8P", self.events["pairing"][0]["code"])
         # Enquanto o admin não aprova, a credencial atual fica intacta.
         self.assertEqual("tdc_revoked", self.store.load())
+        # Mesmo texto que a janela mantém na tela, para a faixa não piscar.
+        self.assertEqual([texts.ACTIVATION_CREDENTIAL_REVOKED], self.events["status"])
 
         thread.run()
         self.assertEqual("tdc_individual", self.store.load())

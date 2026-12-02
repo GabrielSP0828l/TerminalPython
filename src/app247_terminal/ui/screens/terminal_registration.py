@@ -120,7 +120,13 @@ class ActivationCheckThread(QThread):
             return
 
         if activation is None:
-            self._status("Aguardando a confirmação do código no app administrativo...", False)
+            if terminal_access_state.get() == "AUTH_REQUIRED":
+                # Mesma mensagem que a janela mantém na tela: alternar textos piscava.
+                self._status(texts.ACTIVATION_CREDENTIAL_REVOKED, True)
+            else:
+                self._status(
+                    "Aguardando a confirmação do código no app administrativo...", False
+                )
             return
 
         self.pairing = None
@@ -386,11 +392,13 @@ class CadastroTerminalScreen(QWidget):
             return False
 
     def _atualizar_status(self, message, is_error, state=None):
+        state = state or ("error" if is_error else "info")
+        # Chamado a cada 1 s pela janela: repolir sem mudança fazia a faixa piscar.
+        if (self.status_label.text() == message
+                and self.status_label.property("state") == state):
+            return
         self.status_label.setText(message)
-        self.status_label.setProperty(
-            "state",
-            state or ("error" if is_error else "info")
-        )
+        self.status_label.setProperty("state", state)
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
 

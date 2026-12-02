@@ -54,6 +54,14 @@ class CadastroTerminalLayoutTest(unittest.TestCase):
         self._assert_components_inside_screen(screen)
         screen.close()
 
+    def test_repeated_status_does_not_repolish_label(self):
+        screen = self._create_unpaired_screen()
+        screen._atualizar_status(texts.ACTIVATION_CREDENTIAL_REVOKED, True)
+        with patch.object(screen.status_label, "style") as style:
+            screen._atualizar_status(texts.ACTIVATION_CREDENTIAL_REVOKED, True)
+        style.assert_not_called()
+        screen.close()
+
     def _create_unpaired_screen(self):
         with patch(
             "app247_terminal.ui.screens.terminal_registration.TerminalInfo.to_dict",
