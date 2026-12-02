@@ -122,7 +122,8 @@ ACTIVATION_BLOCKED = (
     "backend confirmar a autorização."
 )
 ACTIVATION_CREDENTIAL_REVOKED = (
-    "Credencial revogada ou inválida. Solicite reprovisionamento."
+    "Credencial revogada ou inválida. No app administrativo, escaneie o "
+    "novo QR Code para reprovisionar."
 )
 ACTIVATION_NO_PERMISSION = (
     "Terminal sem permissão operacional. Contate o administrador."

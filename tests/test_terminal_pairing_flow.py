@@ -8,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt5.QtWidgets import QApplication
 
+from app247_terminal.services.backend_client import terminal_access_state
 from app247_terminal.services.terminal_auth import TerminalCredentialStore
 from app247_terminal.ui.screens import terminal_registration
 from app247_terminal.ui.screens.terminal_registration import ActivationCheckThread
@@ -131,6 +132,55 @@ class ActivationPairingFlowTest(unittest.TestCase):
         self.assertEqual(["http://backend/terminal/serial/serial-a"], session.urls)
         self.assertEqual("terminal-a", self.events["activation"][0]["terminalId"])
         self.assertEqual([], self.events["pairing"])
+
+    def test_revoked_credential_shows_new_code_and_replaces_it(self):
+        # Tela travada em "Credencial revogada": sem QR o admin não tinha como
+        # reprovisionar. Com 401 confirmado, o Terminal pareia de novo.
+        self.store.install("tdc_revoked")
+        terminal_access_state.set("AUTH_REQUIRED")
+        self.addCleanup(terminal_access_state.set, "OPERATIONAL")
+        session = Session(
+            Response(201, START),
+            Response(200, {"status": "PENDING"}),
+            Response(200, PAIRED),
+        )
+        thread = self._thread(session)
+
+        thread.run()
+        self.assertEqual("K7Q4-MZ8P", self.events["pairing"][0]["code"])
+        # Enquanto o admin não aprova, a credencial atual fica intacta.
+        self.assertEqual("tdc_revoked", self.store.load())
+
+        thread.run()
+        self.assertEqual("tdc_individual", self.store.load())
+        self.assertEqual("terminal-a", self.events["activation"][0]["terminalId"])
+        self.assertNotIn("http://backend/terminal/serial/serial-a", session.urls)
+
+    def test_unreadable_credential_also_pairs_again(self):
+        self.store.install("tdc_existing")
+        os.chmod(self.store.path, 0o644)
+        session = Session(Response(201, START), Response(200, {"status": "PENDING"}))
+
+        self._thread(session).run()
+
+        self.assertEqual("K7Q4-MZ8P", self.events["pairing"][0]["code"])
+
+    def test_screen_keeps_polling_for_new_code_when_credential_revoked(self):
+        terminal_access_state.set("AUTH_REQUIRED")
+        self.addCleanup(terminal_access_state.set, "OPERATIONAL")
+        screen = MagicMock()
+        screen.activation_worker.isRunning.return_value = False
+        with patch.object(terminal_registration.Terminal, "is_activated", return_value=True):
+            terminal_registration.CadastroTerminalScreen.verificar_ativacao(screen)
+        screen.activation_worker.start.assert_called_once()
+        screen.parent_app.iniciar_operacao_terminal.assert_not_called()
+
+    def test_screen_stays_blocked_without_permission(self):
+        terminal_access_state.set("FORBIDDEN")
+        self.addCleanup(terminal_access_state.set, "OPERATIONAL")
+        screen = MagicMock()
+        terminal_registration.CadastroTerminalScreen.verificar_ativacao(screen)
+        screen.activation_worker.start.assert_not_called()
 
     def test_offline_backend_keeps_waiting(self):
         class Offline:

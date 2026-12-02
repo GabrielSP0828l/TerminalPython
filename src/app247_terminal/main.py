@@ -83,6 +83,7 @@ def _run_gui(arguments: list[str]) -> int:
         exit_code,
         shutdown_was_requested=window.shutdown_was_requested,
         shutdown_signal=getattr(window, "shutdown_signal", None),
+        restart_requested=getattr(window, "restart_requested", False),
     )
     if window.shutdown_was_requested:
         # Serviços já foram parados dentro do orçamento. Um QThread que ainda
@@ -151,8 +152,15 @@ def install_termination_bridge(app, on_signal):
     return restore
 
 
+RESTART_EXIT_CODE = 75  # EX_TEMPFAIL: diferente de 0, o systemd reabre o Terminal.
+
+
 def _gui_exit_code(
-    exit_code: int, *, shutdown_was_requested: bool, shutdown_signal: str | None = None
+    exit_code: int,
+    *,
+    shutdown_was_requested: bool,
+    shutdown_signal: str | None = None,
+    restart_requested: bool = False,
 ) -> int:
     """Só o encerramento pelo painel administrativo (ou backend) sai com 0.
 
@@ -161,6 +169,8 @@ def _gui_exit_code(
     systemd (``pkill``, Ctrl+C, fim de sessão) sai com 128+N e o Terminal volta.
     ``systemctl stop`` não reinicia, e ``SuccessExitStatus`` evita marcar falha.
     """
+    if restart_requested:
+        return RESTART_EXIT_CODE
     if shutdown_signal:
         import signal
 

@@ -54,6 +54,11 @@ class MainCliLifecycleTest(unittest.TestCase):
         self.assertEqual(129, main._gui_exit_code(
             0, shutdown_was_requested=True, shutdown_signal="SIGHUP"))
 
+    def test_restart_request_exits_non_zero_so_systemd_reopens(self):
+        self.assertEqual(main.RESTART_EXIT_CODE, main._gui_exit_code(
+            0, shutdown_was_requested=True, restart_requested=True))
+        self.assertNotEqual(0, main.RESTART_EXIT_CODE)
+
 
 if __name__ == "__main__":
     unittest.main()

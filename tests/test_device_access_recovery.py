@@ -96,6 +96,23 @@ class DeviceAccessRecoveryTest(unittest.TestCase):
         MainWindow._probe_device_access(app)
         app._check_terminal_lifecycle.assert_not_called()
 
+    def test_repairing_same_terminal_releases_operation_in_place(self):
+        app = self.build()
+        app.encerrar_terminal = MagicMock()
+        MainWindow.concluir_reprovisionamento(app, "terminal-a", "terminal-a")
+        self.assertEqual("OPERATIONAL", terminal_access_state.get())
+        app.setCurrentWidget.assert_called_once_with(app.welcome)
+        app.encerrar_terminal.assert_not_called()
+
+    def test_repairing_other_terminal_restarts_process(self):
+        app = self.build()
+        app._restart_requested = False
+        app.encerrar_terminal = MagicMock()
+        MainWindow.concluir_reprovisionamento(app, "terminal-a", "terminal-b")
+        self.assertTrue(app._restart_requested)
+        app.encerrar_terminal.assert_called_once()
+        app.setCurrentWidget.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

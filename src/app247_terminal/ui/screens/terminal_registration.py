@@ -72,21 +72,35 @@ class ActivationCheckThread(QThread):
             # Se o processo anterior concluiu um reset, confirma ao backend antes de
             # procurar uma nova ativação. Falha aqui mantém o recibo para nova tentativa.
             self.lifecycle_api.confirm_pending_reset()
-            if TerminalCredentialStore().load():
+            if self._credential_usable():
                 self._check_activation_by_serial()
             else:
+                # Sem credencial, com arquivo inutilizável ou com a credencial
+                # recusada pelo backend, o único caminho é parear de novo. O QR só
+                # aprova; a credencial atual só é trocada quando o claim conclui.
                 self._pair()
         except (requests.RequestException, RuntimeError, ValueError) as error:
             self._status("Sem conexão com o servidor. Tentando novamente...", True)
             logger.warning("Falha ao consultar ativação: %s", error)
+
+    @staticmethod
+    def _credential_usable():
+        try:
+            credential = TerminalCredentialStore().load()
         except TerminalCredentialMissing as error:
-            # Arquivo de credencial ilegível/inseguro: exige reprovisionamento,
-            # mas não pode abortar o processo a partir da thread.
-            self._status(
-                "Credencial do equipamento inválida. Solicite reprovisionamento.",
-                True,
+            logger.error(
+                "Credencial do dispositivo inutilizável; pareando de novo: %s", error
             )
-            logger.error("Credencial do dispositivo inutilizável: %s", error)
+            return False
+        if not credential:
+            return False
+        if terminal_access_state.get() == "AUTH_REQUIRED":
+            logger.warning(
+                "[TERMINAL-AUTH] credencial recusada pelo backend; "
+                "exibindo código para reprovisionamento"
+            )
+            return False
+        return True
 
     def _pair(self):
         if self.pairing is None or time.monotonic() >= self.pairing_deadline:
@@ -347,10 +361,16 @@ class CadastroTerminalScreen(QWidget):
         )
 
     def verificar_ativacao(self):
-        if terminal_access_state.get() in {"AUTH_REQUIRED", "FORBIDDEN"}:
+        state = terminal_access_state.get()
+        if state == "FORBIDDEN":
+            # Credencial válida, mas sem permissão: parear de novo não resolve.
             self._atualizar_status(texts.ACTIVATION_BLOCKED, True)
             return
-        if Terminal.is_activated() and self._credential_available():
+        # Credencial recusada (401 do backend): o worker mostra um novo código para o
+        # admin reprovisionar. Se a credencial voltar a valer, o bootstrap libera antes.
+        credential_rejected = state == "AUTH_REQUIRED"
+        if (not credential_rejected and Terminal.is_activated()
+                and self._credential_available()):
             self.activation_timer.stop()
             terminal_access_state.set("OPERATIONAL")
             self.parent_app.iniciar_operacao_terminal()
@@ -360,7 +380,8 @@ class CadastroTerminalScreen(QWidget):
         if self.activation_worker.isRunning():
             return
 
-        self._atualizar_status(texts.ACTIVATION_WAITING, False, state="loading")
+        if not credential_rejected:
+            self._atualizar_status(texts.ACTIVATION_WAITING, False, state="loading")
         self.activation_worker.start()
 
     @staticmethod
@@ -381,6 +402,8 @@ class CadastroTerminalScreen(QWidget):
         self.status_label.style().polish(self.status_label)
 
     def _concluir_ativacao(self, data):
+        reprovisioning = terminal_access_state.get() == "AUTH_REQUIRED"
+        previous = Terminal.load_or_none() if reprovisioning else None
         try:
             terminal = Terminal.from_dict(data)
             terminal.save()
@@ -393,7 +416,13 @@ class CadastroTerminalScreen(QWidget):
             return
 
         self.activation_timer.stop()
-        terminal_access_state.set("OPERATIONAL")
         self._atualizar_status("Terminal ativado com sucesso.", False, state="success")
+        if reprovisioning and hasattr(self.parent_app, "concluir_reprovisionamento"):
+            # A janela decide: pode haver serviços rodando e pagamento a reconciliar.
+            self.parent_app.concluir_reprovisionamento(
+                previous.terminalId if previous else None, terminal.terminalId
+            )
+            return
+        terminal_access_state.set("OPERATIONAL")
         self.parent_app.iniciar_operacao_terminal()
         self.parent_app.setCurrentWidget(self.parent_app.welcome)

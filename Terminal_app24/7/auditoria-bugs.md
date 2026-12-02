@@ -779,6 +779,17 @@ Com o app 1.0.6 instalado e operando, o terminal parou na noite de 24/11. No dia
 - **Diagnóstico implementado:** `ui/window_geometry.py` (`WindowGeometryLogger`, instalado em `present_main_window`) registra `[WINDOW] origem=SHOW|RESIZE|STATE|SCREEN janela=… tela=… fullscreen=… pagina=…` a cada mudança. No kiosk, se a janela continuar diferente da tela 2 s depois da última mudança, emite warning com a largura mínima e a página mais larga. Com o log persistente (BUG-050), a próxima ocorrência fica em `/var/lib/app247/logs/terminal.log`.
 - **Testes:** `tests/test_window_geometry.py`.
 
+## BUG-067 — Credencial revogada deixava a ativação sem QR Code
+
+**Status:** corrigido em 1º de dezembro de 2026 (entra na próxima release); validação no Raspberry pendente.
+
+- **Severidade:** alta (o Terminal fica inutilizável e só volta com intervenção via SSH)
+- **Tipo:** observado no campo por foto da tela, em 01/12/2026: "Terminal não configurado… escaneie o QR Code", loader girando no lugar do QR e "Credencial revogada ou inválida. Solicite reprovisionamento."
+- **Causa:** com o arquivo de credencial presente, `ActivationCheckThread` só consultava `/terminal/serial/{serial}` e nunca pedia código de pareamento; além disso, `CadastroTerminalScreen.verificar_ativacao` retornava cedo em `AUTH_REQUIRED` e nem iniciava o worker. O backend recusa a credencial antiga (401), e o admin não tinha código para reprovisionar. Arquivo de credencial ilegível ou com permissões inseguras caía no mesmo beco.
+- **Correção:** em `AUTH_REQUIRED` (401 com código de equipamento, ver [[#BUG-048 — Um único 401/403 bloqueia o Terminal até reiniciar|BUG-048]]) ou com credencial inutilizável, o Terminal pareia de novo e mostra QR e código. A credencial atual só é trocada no claim aprovado, e o bootstrap continua liberando sozinho se ela voltar a valer. Ao concluir, `MainWindow.concluir_reprovisionamento` libera a operação no lugar (com pagamento pendente vai para a reconciliação, como no BUG-048). Se o admin parear o equipamento com outro Terminal, o processo sai com código 75 e o systemd o reabre com a nova identidade. `FORBIDDEN` continua bloqueado, porque parear de novo não resolve falta de permissão.
+- **Fora do escopo:** credencial recusada com pagamento pendente continua na tela "Terminal indisponível", sem QR.
+- **Testes:** `tests/test_terminal_pairing_flow.py`, `tests/test_device_access_recovery.py`, `tests/test_main_cli_lifecycle.py`.
+
 ## BUG-031 — Heartbeat opaco, sem confirmação do backend
 
 **Status:** corrigido em 24 de agosto de 2026.

@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
         self._shutdown_started = False
         # Sinal que iniciou o encerramento; None quando veio do painel/backend.
         self._shutdown_signal = None
+        self._restart_requested = False
         self._services_stopped = False
         self.identity_recovery_worker = None
         self.identity_recovery_timer = QTimer(self)
@@ -298,6 +299,28 @@ class MainWindow(QMainWindow):
             return
         self.reset_compra(outcome="cancelled")
         self.setCurrentWidget(self.welcome)
+
+    def concluir_reprovisionamento(self, terminal_id_anterior, terminal_id_novo):
+        """Credencial nova instalada pelo pareamento após o backend recusar a antiga."""
+        if (self.terminal is not None and terminal_id_anterior
+                and terminal_id_anterior != terminal_id_novo):
+            # Serviços, catálogo e pagamento estão presos ao Terminal antigo: reabrir
+            # o processo é mais seguro do que trocar a identidade com tudo rodando.
+            logging.getLogger(__name__).warning(
+                "[TERMINAL-AUTH] reprovisionado para outro Terminal; reiniciando"
+            )
+            self._restart_requested = True
+            self.encerrar_terminal()
+            return
+        logging.getLogger(__name__).warning(
+            "[TERMINAL-AUTH] equipamento reprovisionado por pareamento"
+        )
+        self._restore_device_access()
+
+    @property
+    def restart_requested(self):
+        """Encerramento que deve voltar sozinho (systemd reabre código != 0)."""
+        return self._restart_requested
 
     def _build_state_screen(self, title_text, message_text):
         """Tela de bloqueio no tema: logotipo, título e mensagem centralizados."""
