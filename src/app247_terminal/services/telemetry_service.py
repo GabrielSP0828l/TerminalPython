@@ -12,6 +12,7 @@ from app247_terminal.services.network_metrics import NetworkMetricsCollector
 from app247_terminal.services.system_metrics import SystemMetricsCollector
 from app247_terminal.services.backend_client import BackendClient, BackendHttpError
 from app247_terminal.services import shutdown_budget
+from app247_terminal.services.repeated_log import repeated_log
 
 
 logger = logging.getLogger(__name__)
@@ -63,13 +64,15 @@ class TelemetryService:
                 timeout=self.timeout_seconds,
                 expected=(200, 202, 204),
             )
+            repeated_log(self, logger).reset()
             logger.info("[TELEMETRY] amostra enviada terminal=%s", terminal.terminalId)
             return True
         except requests.RequestException as error:
             logger.warning("[TELEMETRY] envio descartado; nova tentativa no próximo ciclo: %s", error)
             return False
         except BackendHttpError as error:
-            logger.warning(
+            repeated_log(self, logger).log(
+                (error.status, error.code), logging.WARNING,
                 "[TELEMETRY] backend recusou amostra status=%s code=%s",
                 error.status, error.code,
             )

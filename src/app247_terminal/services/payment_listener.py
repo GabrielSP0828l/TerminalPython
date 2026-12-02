@@ -9,6 +9,7 @@ from app247_terminal.config.settings import WS_URL
 from app247_terminal.models.terminal import Terminal
 from app247_terminal.services.terminal_auth import terminal_auth_headers
 from app247_terminal.services import shutdown_budget
+from app247_terminal.services.repeated_log import repeated_log
 
 
 class PaymentSocketStale(ConnectionError):
@@ -47,6 +48,7 @@ class PaymentListener(QThread):
         origin = "WEBSOCKET_RECONNECT" if self._has_connected else "WEBSOCKET_CONNECTED"
         self._has_connected = True
         self.connection_state = "CONNECTED"
+        repeated_log(self, logging.getLogger(__name__)).reset()
         logging.getLogger(__name__).info("[WEBSOCKET] conectado")
         self.connected.emit()
         self.sync_requested.emit(origin)
@@ -113,9 +115,11 @@ class PaymentListener(QThread):
                         # O handshake não traz código do backend: quem bloqueia a
                         # operação é o HTTP. Aqui só se reduz o ritmo de tentativas.
                         self.connection_state = "AUTH_REQUIRED"
-                        logging.getLogger(__name__).error(
+                        repeated_log(self, logging.getLogger(__name__)).log(
+                            "AUTH_401", logging.ERROR,
                             "[PAYMENT-WS] handshake recusado com 401; "
-                            "nova tentativa em %ss", self.AUTH_RETRY_SECONDS
+                            "nova tentativa em %ss (repetições em DEBUG)",
+                            self.AUTH_RETRY_SECONDS,
                         )
                         self.disconnected.emit()
                         self._sleep_while_running(self.AUTH_RETRY_SECONDS)

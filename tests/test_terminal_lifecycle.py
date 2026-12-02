@@ -60,6 +60,24 @@ class TerminalLifecycleApiTest(unittest.TestCase):
 
         self.assertIsNone(result)
 
+    def test_refused_credential_is_logged_once_as_refusal(self):
+        from app247_terminal.services.backend_client import terminal_access_state
+        self.addCleanup(terminal_access_state.set, "OPERATIONAL")
+        http = Mock()
+        http.get.return_value = Response(
+            401, {"code": "TERMINAL_AUTH_INVALID", "message": "Credencial do Terminal inválida"}
+        )
+        api = TerminalLifecycleApi("http://backend", http)
+
+        with self.assertLogs("app247_terminal.services.terminal_lifecycle", "DEBUG") as logs:
+            for _ in range(3):
+                self.assertIsNone(api.check("terminal-a"))
+
+        warnings = [line for line in logs.output if line.startswith("WARNING")]
+        self.assertEqual(1, len(warnings))
+        self.assertIn("recusou a credencial", warnings[0])
+        self.assertNotIn("indisponível", " ".join(logs.output))
+
     def test_invalid_or_unknown_response_never_becomes_factory_reset(self):
         http = Mock()
         api = TerminalLifecycleApi("http://backend", http)

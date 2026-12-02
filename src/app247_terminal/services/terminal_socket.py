@@ -14,6 +14,7 @@ from app247_terminal.config.settings import (
 from app247_terminal.models.terminal import Terminal
 from app247_terminal.services.terminal_auth import terminal_auth_headers
 from app247_terminal.services import shutdown_budget
+from app247_terminal.services.repeated_log import repeated_log
 
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,7 @@ class TerminalSocket:
             **connect_options,
         )
         self.connection_state = "CONNECTED"
+        repeated_log(self, logger).reset()
         logger.info("[HEARTBEAT] Conectado ao backend")
 
     def _send_and_confirm(self, terminal):
@@ -120,9 +122,11 @@ class TerminalSocket:
                         # O handshake não traz código do backend: quem bloqueia a
                         # operação é o HTTP. Aqui só se reduz o ritmo de tentativas.
                         self.connection_state = "AUTH_REQUIRED"
-                        logger.error(
+                        repeated_log(self, logger).log(
+                            "AUTH_401", logging.ERROR,
                             "[HEARTBEAT] handshake recusado com 401; "
-                            "nova tentativa em %ss", self.auth_retry_seconds
+                            "nova tentativa em %ss (repetições em DEBUG)",
+                            self.auth_retry_seconds,
                         )
                         self._stop_event.wait(self.auth_retry_seconds)
                         continue

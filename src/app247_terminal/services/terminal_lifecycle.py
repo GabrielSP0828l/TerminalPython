@@ -7,6 +7,7 @@ from app247_terminal.config.settings import API_URL
 from app247_terminal.services.factory_reset import FactoryResetService
 from app247_terminal.services.backend_client import BackendClient, BackendHttpError
 from app247_terminal.services.terminal_auth import TerminalCredentialMissing
+from app247_terminal.services.repeated_log import repeated_log
 
 
 logger = logging.getLogger(__name__)
@@ -47,9 +48,26 @@ class TerminalLifecycleApi:
             if state not in self.KNOWN_STATES:
                 return None
             data["state"] = state
+            repeated_log(self, logger).reset()
             return data
+        except BackendHttpError as error:
+            if error.device_unauthorized or error.device_forbidden:
+                # O backend respondeu: é recusa da credencial, não indisponibilidade.
+                repeated_log(self, logger).log(
+                    ("REFUSED", error.status, error.code), logging.WARNING,
+                    "[TERMINAL-LIFECYCLE] backend recusou a credencial "
+                    "status=%s code=%s (repetições em DEBUG)",
+                    error.status, error.code,
+                )
+            else:
+                repeated_log(self, logger).log(
+                    ("HTTP", error.status, error.code), logging.WARNING,
+                    "[TERMINAL-LIFECYCLE] backend respondeu status=%s code=%s",
+                    error.status, error.code,
+                )
+            return None
         except (requests.RequestException, ValueError, TypeError,
-                TerminalCredentialMissing, BackendHttpError) as error:
+                TerminalCredentialMissing) as error:
             logger.warning("[TERMINAL-LIFECYCLE] backend indisponível: %s", error)
             return None
 
