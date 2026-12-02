@@ -169,6 +169,15 @@ barra de título e a entrada na barra de tarefas das janelas `app_id
 app247-terminal`, inclusive dos avisos. Assim o toque não alcança o botão de
 minimizar (BUG-064). `APP247_LABWC_KIOSK_RULE=false` desliga a regra.
 
+## Release 1.0.11
+
+Preparada em 1º de dezembro de 2026 sobre a 1.0.10. O catálogo local passa a
+registrar de qual Terminal veio (`catalog_sync_state.terminal_id`, coluna
+criada automaticamente); dono diferente ou ausente força FULL SYNC (BUG-067).
+No campo, o Raspberry reprovisionado de `bacc1e59…` para `e6823483…` ficou
+com o catálogo do cadastro anterior; a primeira sync da 1.0.11 o substitui.
+Instalação como na 1.0.10, com `APP247_INSTALL_VERSION=1.0.11`.
+
 ## Release 1.0.10
 
 Preparada em 1º de dezembro de 2026 sobre a 1.0.9, com ajustes da tela de
