@@ -107,10 +107,13 @@ class DeviceAccessRecoveryTest(unittest.TestCase):
     def test_repairing_other_terminal_restarts_process(self):
         app = self.build()
         app._restart_requested = False
+        app.RESTART_NOTICE_MS = 4000
         app.encerrar_terminal = MagicMock()
-        MainWindow.concluir_reprovisionamento(app, "terminal-a", "terminal-b")
+        with patch("app247_terminal.application.QTimer") as timer:
+            MainWindow.concluir_reprovisionamento(app, "terminal-a", "terminal-b")
         self.assertTrue(app._restart_requested)
-        app.encerrar_terminal.assert_called_once()
+        # Fecha depois do aviso "Ativado como …"; o systemd reabre.
+        timer.singleShot.assert_called_once_with(4000, app.encerrar_terminal)
         app.setCurrentWidget.assert_not_called()
 
 

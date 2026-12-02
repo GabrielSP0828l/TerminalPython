@@ -91,6 +91,16 @@ class TelaBemVindos(QWidget):
         self.aviso_indisponivel.setWordWrap(True)
         self.aviso_indisponivel.hide()
 
+        # Depois da ativação, mostra por alguns segundos em qual Terminal o QR foi aprovado.
+        self.aviso_ativacao = QLabel()
+        self.aviso_ativacao.setObjectName("welcomeActivation")
+        self.aviso_ativacao.setAlignment(Qt.AlignCenter)
+        self.aviso_ativacao.setWordWrap(True)
+        self.aviso_ativacao.hide()
+        self._aviso_ativacao_timer = QTimer(self)
+        self._aviso_ativacao_timer.setSingleShot(True)
+        self._aviso_ativacao_timer.timeout.connect(self.aviso_ativacao.hide)
+
         layout_cartao.addStretch(1)
         layout_cartao.addWidget(self.logo, stretch=3)
         layout_cartao.addWidget(subtitulo)
@@ -98,6 +108,7 @@ class TelaBemVindos(QWidget):
         layout_cartao.addWidget(self.relogio)
         layout_cartao.addWidget(self.botao_entrar)
         layout_cartao.addWidget(self.aviso_indisponivel)
+        layout_cartao.addWidget(self.aviso_ativacao)
         layout_cartao.addStretch(1)
 
         layout_principal.addWidget(self.card)
@@ -148,6 +159,13 @@ class TelaBemVindos(QWidget):
     def _checkout_state_changed(self, state):
         self._checkout_state = state
         self._atualizar_botao()
+
+    ACTIVATION_NOTICE_MS = 15000
+
+    def mostrar_aviso_ativacao(self, texto):
+        self.aviso_ativacao.setText(texto)
+        self.aviso_ativacao.show()
+        self._aviso_ativacao_timer.start(self.ACTIVATION_NOTICE_MS)
 
     def definir_venda_disponivel(self, disponivel):
         """Sem catálogo ou sem maquininha, o cliente não começa uma compra fadada a falhar."""

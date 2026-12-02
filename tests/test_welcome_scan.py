@@ -72,6 +72,14 @@ class WelcomeScanTest(unittest.TestCase):
         self.assertEqual("TOQUE PARA COMEÇAR", self.welcome.botao_entrar.text())
         self.assertTrue(self.welcome.aviso_indisponivel.isHidden())
 
+    def test_activation_notice_shows_then_hides(self):
+        self.welcome.mostrar_aviso_ativacao("Ativado como Totem · Residencial")
+
+        self.assertFalse(self.welcome.aviso_ativacao.isHidden())
+        self.assertEqual("Ativado como Totem · Residencial", self.welcome.aviso_ativacao.text())
+        self.welcome._aviso_ativacao_timer.timeout.emit()
+        self.assertTrue(self.welcome.aviso_ativacao.isHidden())
+
     def test_scan_during_pending_payment_does_not_start_purchase(self):
         session = self.host.compra_session
         session.start_if_needed()

@@ -235,6 +235,24 @@ class ActivationPairingFlowTest(unittest.TestCase):
         self.assertEqual("tdc_individual", self.store.load())
         self.assertEqual("terminal-a", self.events["activation"][0]["terminalId"])
 
+    def test_paired_response_carries_terminal_and_condominium_names(self):
+        session = Session(
+            Response(201, START),
+            Response(200, dict(PAIRED, terminalNome="Totem Portaria",
+                               condominioNome="Residencial Sol")),
+        )
+        self._thread(session).run()
+
+        activation = self.events["activation"][0]
+        self.assertEqual("Totem Portaria", activation["nome"])
+        self.assertEqual("Residencial Sol", activation["condominioNome"])
+        self.assertEqual(
+            "Ativado como Totem Portaria · Residencial Sol",
+            texts.activation_done(activation["nome"], activation["condominioNome"]),
+        )
+        # Backend antigo, sem os nomes: mensagem genérica.
+        self.assertEqual("Terminal ativado com sucesso.", texts.activation_done(None, None))
+
     def test_offline_backend_keeps_waiting(self):
         class Offline:
             def post(self, *args, **kwargs):

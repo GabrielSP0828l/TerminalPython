@@ -58,7 +58,10 @@ def _run_gui(arguments: list[str]) -> int:
         logger.exception("[TERMINAL] não foi possível preservar terminal.json ilegível")
     terminal = Terminal.load_or_none()
     if terminal is not None:
-        logger.info("[TERMINAL] UUID carregado: %s", terminal.terminalId)
+        logger.info(
+            "[TERMINAL] UUID carregado: %s nome=%s condominio=%s",
+            terminal.terminalId, terminal.nome, terminal.condominioNome,
+        )
 
     app = QApplication([sys.argv[0], *arguments])
     app.setApplicationDisplayName("24/7 Terminal")

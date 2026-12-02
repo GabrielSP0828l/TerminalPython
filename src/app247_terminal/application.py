@@ -245,7 +245,7 @@ class MainWindow(QMainWindow):
 
     def _guard_device_auth(self):
         state = terminal_access_state.get()
-        if state not in {"AUTH_REQUIRED", "FORBIDDEN"}:
+        if state not in {"AUTH_REQUIRED", "FORBIDDEN"} or self._restart_requested:
             return
         self._probe_device_access()
         self._set_checkout_interactions_enabled(False)
@@ -333,6 +333,8 @@ class MainWindow(QMainWindow):
         self.reset_compra(outcome="cancelled")
         self.setCurrentWidget(self.welcome)
 
+    RESTART_NOTICE_MS = 4000
+
     def concluir_reprovisionamento(self, terminal_id_anterior, terminal_id_novo):
         """Credencial nova instalada pelo pareamento após o backend recusar a antiga."""
         if (self.terminal is not None and terminal_id_anterior
@@ -343,7 +345,8 @@ class MainWindow(QMainWindow):
                 "[TERMINAL-AUTH] reprovisionado para outro Terminal; reiniciando"
             )
             self._restart_requested = True
-            self.encerrar_terminal()
+            # Deixa "Ativado como …" visível antes de fechar; o systemd reabre.
+            QTimer.singleShot(self.RESTART_NOTICE_MS, self.encerrar_terminal)
             return
         logging.getLogger(__name__).warning(
             "[TERMINAL-AUTH] equipamento reprovisionado por pareamento"

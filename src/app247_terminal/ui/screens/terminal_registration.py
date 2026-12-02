@@ -448,7 +448,15 @@ class CadastroTerminalScreen(QWidget):
 
         self.activation_timer.stop()
         self.exigir_mesmo_terminal(None)
-        self._atualizar_status("Terminal ativado com sucesso.", False, state="success")
+        done = texts.activation_done(terminal.nome, terminal.condominioNome)
+        logger.warning(
+            "[TERMINAL-AUTH] ativado terminalId=%s nome=%s condominio=%s",
+            terminal.terminalId, terminal.nome, terminal.condominioNome,
+        )
+        self._atualizar_status(done, False, state="success")
+        welcome = getattr(self.parent_app, "welcome", None)
+        if hasattr(welcome, "mostrar_aviso_ativacao"):
+            welcome.mostrar_aviso_ativacao(done)
         if reprovisioning and hasattr(self.parent_app, "concluir_reprovisionamento"):
             # A janela decide: pode haver serviços rodando e pagamento a reconciliar.
             self.parent_app.concluir_reprovisionamento(

@@ -221,6 +221,9 @@ def claim_pairing(pairing_token, base_url, session, store=None, timeout=5,
         "serialNumber": payload.get("serialNumber"),
         "ativo": payload.get("ativo"),
         "activated": payload.get("activated"),
+        # Backend desde 01/12/2026; ausentes em versões anteriores.
+        "nome": payload.get("terminalNome"),
+        "condominioNome": payload.get("condominioNome"),
     }
 
 

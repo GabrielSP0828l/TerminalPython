@@ -134,6 +134,12 @@ ACTIVATION_WRONG_TERMINAL = (
     "Código aprovado em outro Terminal. Há uma compra pendente: aprove o novo "
     "código no mesmo Terminal."
 )
+def activation_done(nome, condominio):
+    """Mostra onde o QR foi aprovado, para o operador conferir o cadastro."""
+    partes = [parte for parte in (nome, condominio) if parte]
+    return "Ativado como " + " · ".join(partes) if partes else "Terminal ativado com sucesso."
+
+
 ACTIVATION_NO_PERMISSION = (
     "Terminal sem permissão operacional. Contate o administrador."
 )
