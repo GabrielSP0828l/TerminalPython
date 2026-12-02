@@ -24,6 +24,12 @@ VERSION="${APP247_INSTALL_VERSION:-}"
 if [ -z "$VERSION" ] && [ -f "$SCRIPT_DIR/VERSION" ]; then
     VERSION="$(tr -d '\r\n' < "$SCRIPT_DIR/VERSION")"
 fi
+# Na árvore de código não há VERSION: a fonte de verdade é version.py (o mesmo
+# valor que o build embute no binário).
+if [ -z "$VERSION" ] && [ -f "$PROJECT_DIR/src/app247_terminal/version.py" ]; then
+    VERSION="$(sed -n 's/^APP_VERSION = "\(.*\)"$/\1/p' \
+        "$PROJECT_DIR/src/app247_terminal/version.py" | head -n 1)"
+fi
 INSTALL_ROOT="${APP247_INSTALL_ROOT:-/opt/app247}"
 DATA_DIR="${APP247_DATA_DIR:-/var/lib/app247}"
 DATABASE_PATH="${APP247_DB_PATH:-$DATA_DIR/terminal.db}"
@@ -84,7 +90,7 @@ for argument in "$@"; do
     esac
 done
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-    echo "Erro: versão ausente/inválida em VERSION ou APP247_INSTALL_VERSION." >&2
+    echo "Erro: versão ausente/inválida em VERSION, version.py ou APP247_INSTALL_VERSION." >&2
     exit 1
 fi
 if [ ! -x "$ARTIFACT_DIR/app247-terminal" ]; then

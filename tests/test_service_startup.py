@@ -257,6 +257,22 @@ class InstalledUnitTest(unittest.TestCase):
             self.assertEqual(0o644, policy.stat().st_mode & 0o777)
             self.assertIn("a rede não foi reiniciada", activation.stdout)
 
+    def test_source_tree_install_reads_version_py_without_env(self):
+        # Na 1.0.9 o install.sh da árvore de código exigia APP247_INSTALL_VERSION.
+        from app247_terminal.version import APP_VERSION
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            environment = self._environment(root, root / "home")
+            del environment["APP247_INSTALL_VERSION"]
+
+            activation = self._install(environment)
+
+            self.assertEqual(0, activation.returncode, activation.stderr)
+            self.assertEqual(
+                (root / "opt/releases" / APP_VERSION).resolve(),
+                (root / "opt/current").resolve(),
+            )
+
     def test_wifi_policy_respects_keep_and_operator_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

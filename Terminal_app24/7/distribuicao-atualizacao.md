@@ -19,7 +19,7 @@ Produção separa release (`/opt/app247/releases`), ponteiro ativo
 identidade ou credencial do dispositivo. A chave pública de atualização fica em
 `/etc/app247/update-signing-public-key.pem`, também fora da release.
 
-`scripts/install.sh` não sobrescreve dados/configuração. A primeira execução
+`scripts/install.sh` não sobrescreve dados/configuração. A versão vem de `APP247_INSTALL_VERSION`, do `VERSION` do pacote ou, rodando da árvore de código, de `src/app247_terminal/version.py`. A primeira execução
 prepara uma release imutável e cria `terminal.env` pelo template de produção;
 uma segunda execução da mesma versão com `--activate` é aceita sem recopiar o
 artefato. A ativação troca o symlink, executa `app247-terminal --check`, restaura
