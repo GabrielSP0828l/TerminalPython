@@ -196,8 +196,10 @@ SSH. Sem mudanças de instalação ou de dados. Build e instalação como na 1.0
 código copiado para `~/app247-src-1.0.9` no Raspberry, `scripts/build.sh`
 com o venv ARM64 existente e `install.sh` seguido de `install.sh --activate`.
 
-Validação de campo pendente: BUG-067 (o QR aparece na tela "Credencial
-revogada" e o pareamento libera a venda).
+Validada no campo em 01/12/2026: o QR apareceu na tela "Credencial revogada"
+e o pareamento liberou o Terminal (com a 1.0.10). Tags `v1.0.9`, `v1.0.10` e
+`v1.0.11` registram o SHA-256 do executável instalado; não houve pacote
+assinado.
 
 ## Release 1.0.8
 
