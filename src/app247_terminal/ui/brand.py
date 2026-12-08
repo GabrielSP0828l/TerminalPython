@@ -15,15 +15,18 @@ import os
 from PyQt5.QtCore import (
     QAbstractAnimation,
     QEasingCurve,
+    QElapsedTimer,
     QPoint,
+    QPointF,
     QPropertyAnimation,
     QRect,
     QRectF,
     QSize,
     Qt,
+    QTimer,
     pyqtProperty,
 )
-from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
+from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap, QRegion
 from PyQt5.QtWidgets import QStackedWidget, QWidget
 
 from app247_terminal.ui.styles.tokens import Colors, Motion, Radius
@@ -37,6 +40,14 @@ LOGO_FILE = "logo.png"
 _LOGO_CONTENT = QRect(196, 206, 654, 530)
 _LOGO_PULSE_GROWTH = 0.05
 _logo_cache = None
+
+
+def _has_transparency(pixmap):
+    """Algum pixel não opaco? (cantos e centro bastam para fundos de cartão)."""
+    image = pixmap.toImage()
+    w, h = image.width() - 1, image.height() - 1
+    points = ((0, 0), (w, 0), (0, h), (w, h), (w // 2, h // 2))
+    return any(image.pixelColor(x, y).alpha() < 255 for x, y in points)
 
 
 def _logo_pixmap():
@@ -63,19 +74,36 @@ def _loop(target, name, duration, parent):
 
 
 class BrandLogo(QWidget):
-    """Logotipo oficial (PNG); com ``animated`` ele respira num pulso suave."""
+    """Logotipo oficial (PNG); com ``animated`` ele respira num pulso suave.
+
+    O pulso é barato de propósito (MEL-039): o Bem-vindo fica na tela o dia
+    todo. Um QTimer avança o pulso, em vez de uma animação a 60 Hz; cada um
+    dos 17 degraus é escalado uma única vez; e o fundo atrás do logo é
+    fotografado uma vez, para o logo pintar opaco e o Qt não repintar o cartão
+    (gradiente e borda) a cada degrau. Logos estáticos continuam transparentes.
+    """
+
+    STEPS = 16
+    # Mais rápido que um degrau por disparo, para não pular degraus no trecho
+    # mais íngreme da curva (no máximo ~1,05 degrau a cada 50 ms).
+    TICK_MS = Motion.LOGO_PULSE // (3 * STEPS)
 
     def __init__(self, animated=False, parent=None):
         super().__init__(parent)
         self._animated = bool(animated) and animations_enabled()
-        self._pulse = 0.0
-        self._scaled = QPixmap()
+        self._step = 0
+        self._frames = {}
+        self._backdrop = None
+        self._capturing = False
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        self._beat = _loop(self, b"pulse", Motion.LOGO_PULSE, self)
-        self._beat.setKeyValueAt(0.0, 0.0)
-        self._beat.setKeyValueAt(0.5, 1.0)
-        self._beat.setKeyValueAt(1.0, 0.0)
-        self._beat.setEasingCurve(QEasingCurve.InOutSine)
+        self._backdrop_timer = QTimer(self)
+        self._backdrop_timer.setSingleShot(True)
+        self._backdrop_timer.setInterval(0)
+        self._backdrop_timer.timeout.connect(self._capture_backdrop)
+        self._clock = QElapsedTimer()
+        self._beat = QTimer(self)
+        self._beat.setInterval(self.TICK_MS)
+        self._beat.timeout.connect(self._advance)
 
     def sizeHint(self):
         return QSize(200, 160)
@@ -85,52 +113,126 @@ class BrandLogo(QWidget):
 
     @property
     def is_running(self):
-        return self._beat.state() == QAbstractAnimation.Running
+        return self._beat.isActive()
 
-    def _get_pulse(self):
-        return self._pulse
+    @property
+    def pulse(self):
+        return self._step / self.STEPS
 
-    def _set_pulse(self, value):
-        # 16 degraus por meia batida: ~13 repinturas por segundo.
-        value = round(value * 16) / 16
-        if value != self._pulse:
-            self._pulse = value
+    @classmethod
+    def pulse_at(cls, elapsed_ms):
+        """Mesma curva da animação anterior (InOutSine 0→1→0), em degraus."""
+        phase = (elapsed_ms % Motion.LOGO_PULSE) / Motion.LOGO_PULSE
+        return round((1 - math.cos(2 * math.pi * phase)) / 2 * cls.STEPS)
+
+    def _advance(self):
+        step = self.pulse_at(self._clock.elapsed())
+        if step != self._step:
+            self._step = step
             self.update()
-
-    pulse = pyqtProperty(float, _get_pulse, _set_pulse)
 
     def showEvent(self, event):
         super().showEvent(event)
         if self._animated:
+            self._clock.start()
             self._beat.start()
+            self._schedule_backdrop()
 
     def hideEvent(self, event):
         super().hideEvent(event)
         self._beat.stop()
+        self._step = 0
+        self._drop_backdrop()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self._scaled = QPixmap()
+        self._frames = {}
+        self._schedule_backdrop()
+
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        self._schedule_backdrop()
+
+    @property
+    def has_backdrop(self):
+        return self._backdrop is not None
+
+    def _schedule_backdrop(self):
+        if not self._animated:
+            return
+        self._drop_backdrop()
+        if self.isVisible():
+            # Depois do layout assentar; até lá o logo pinta transparente.
+            self._backdrop_timer.start()
+
+    def _drop_backdrop(self):
+        self._backdrop_timer.stop()
+        self._backdrop = None
+        self.setAttribute(Qt.WA_OpaquePaintEvent, False)
+
+    def _page(self):
+        """Ancestral logo abaixo da pilha de telas (ou a janela).
+
+        Fotografar a partir da página deixa de fora o que a pilha põe por
+        cima durante a transição (``_Snapshot``/``_Flash``).
+        """
+        widget = self
+        while widget.parentWidget() is not None and not isinstance(
+            widget.parentWidget(), QStackedWidget
+        ):
+            widget = widget.parentWidget()
+        return widget
+
+    def _capture_backdrop(self):
+        if not self.isVisible() or self.width() <= 0 or self.height() <= 0:
+            return
+        page = self._page()
+        backdrop = QPixmap(self.size())
+        backdrop.fill(Qt.transparent)
+        area = QRect(self.mapTo(page, QPoint(0, 0)), self.size())
+        self._capturing = True
+        try:
+            page.render(
+                backdrop, QPoint(), QRegion(area),
+                # Só o que a página pinta de fato (o fundo QSS entra pelo
+                # paintEvent); a cor padrão da paleta não está na tela.
+                QWidget.RenderFlags(QWidget.DrawChildren),
+            )
+        finally:
+            self._capturing = False
+        if _has_transparency(backdrop):
+            # Fundo não é opaco (sem cartão atrás): fica no modo transparente.
+            return
+        self._backdrop = backdrop
+        self.setAttribute(Qt.WA_OpaquePaintEvent, True)
+        self.update()
+
+    def _frame(self, step):
+        frame = self._frames.get(step)
+        if frame is None:
+            source = _logo_pixmap()
+            # Reserva a folga do pulso para o desenho nunca ser cortado.
+            factor = (1.0 + _LOGO_PULSE_GROWTH * step / self.STEPS) / (
+                1.0 + _LOGO_PULSE_GROWTH
+            )
+            frame = source.scaled(
+                self.size() * factor, Qt.KeepAspectRatio, Qt.SmoothTransformation
+            )
+            self._frames[step] = frame
+        return frame
 
     def paintEvent(self, _event):
-        source = _logo_pixmap()
-        if source.isNull():
+        if self._capturing or _logo_pixmap().isNull():
             return
-        if self._scaled.isNull():
-            # Reserva a folga do pulso para o desenho nunca ser cortado.
-            room = self.size() / (1.0 + _LOGO_PULSE_GROWTH)
-            self._scaled = source.scaled(
-                room, Qt.KeepAspectRatio, Qt.SmoothTransformation
-            )
+        frame = self._frame(self._step)
         painter = QPainter(self)
-        painter.translate(self.width() / 2, self.height() / 2)
-        if self._pulse:
-            painter.setRenderHint(QPainter.SmoothPixmapTransform)
-            factor = 1.0 + _LOGO_PULSE_GROWTH * self._pulse
-            painter.scale(factor, factor)
+        if self._backdrop is not None:
+            painter.drawPixmap(0, 0, self._backdrop)
+        # Mesma centralização de antes (meio do widget em ponto flutuante).
         painter.drawPixmap(
-            QPoint(-self._scaled.width() // 2, -self._scaled.height() // 2),
-            self._scaled,
+            QPointF(self.width() / 2 + (-frame.width() // 2),
+                    self.height() / 2 + (-frame.height() // 2)),
+            frame,
         )
         painter.end()
 

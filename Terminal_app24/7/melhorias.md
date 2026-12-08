@@ -400,11 +400,17 @@ separa `OK`, `WARN` e `ERROR` e usa exit code para bloquear ativações inválid
 
 ## MEL-039 — Reduzir o consumo de CPU com o Terminal ocioso
 
-**Status:** proposta em 25 de novembro de 2026; medida em [[hardware-desempenho]].
+**Status:** implementado em 25 de novembro de 2026 (`BrandLogo` em `ui/brand.py`); medição no display do Pi pendente.
 
-- parado no Bem-vindo, o app gasta cerca de 10% de um núcleo do Pi 4 de forma constante;
-- provável origem: animações (pulso do logo, indicadores) e relógio; confirmar por perfil antes de mudar;
-- no Pi 4 pesa em calor e energia; numa placa mais fraca consome boa parte da folga.
+- parado no Bem-vindo, o app gastava cerca de 10% de um núcleo do Pi 4 de forma constante;
+- origem medida no Pi (offscreen, código com as duas primeiras mudanças abaixo): animação do logo ~3,2 pontos, relógio ~0,5, resto ~0,5. Com a pintura do logo desligada o custo quase não caía: o caro era o Qt repintar o fundo do cartão (gradiente e borda) atrás do logo transparente a cada degrau;
+- mudanças, sem alterar o visual (curva InOutSine, período de 2,4 s, 16 degraus, crescimento de 5%):
+  - QTimer de 50 ms no lugar da animação a 60 Hz (nunca pula degrau);
+  - os 17 degraus são escalados uma vez e guardados; a pintura só copia o quadro;
+  - o logo animado fotografa uma vez o fundo da página atrás dele e pinta opaco (`WA_OpaquePaintEvent`), então o Qt não repinta o cartão; a foto é refeita ao mudar de tamanho, de lugar ou ao reaparecer. Sem fundo opaco (página transparente), continua no modo transparente. Logos estáticos não mudaram;
+- comparação pixel a pixel com o código anterior no Bem-vindo em retrato: idêntico no degrau 0; nos degraus maiores, mesmo tamanho e posição, um pouco mais nítido (escala direta do PNG em vez de ampliar a imagem já reduzida);
+- medido na máquina de desenvolvimento (offscreen): 2,2% → 0,9% antes da foto do fundo; no Pi (offscreen): ~5,4% → ~3,7% antes da foto do fundo;
+- testes em `tests/test_brand_kit.py` (curva, quadros em cache, fundo opaco e modo transparente).
 
 
 ## MEL-040 — Abrir a confirmação da compra mais rápido
