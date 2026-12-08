@@ -27,7 +27,7 @@ Após confirmação autoritativa, o Terminal:
 2. aciona a reconciliação já existente e só prossegue quando a sessão não
    possuir pendência;
 3. tenta confirmar `factory-reset/started`;
-4. grava atomicamente `db/factory-reset.pending` e encerra a aplicação;
+4. grava atomicamente `$DATA_DIR/factory-reset.pending` e encerra a aplicação;
 5. no próximo processo, move a configuração/caches para staging, grava o
    recibo de conclusão e elimina o staging remoto;
 6. abre a tela padrão “APP 24/7 — Terminal não configurado — ATIVAR TERMINAL”;
@@ -35,16 +35,19 @@ Após confirmação autoritativa, o Terminal:
 
 O marcador torna o procedimento retomável e idempotente. Duas execuções deixam
 o mesmo estado `UNACTIVATED`, sem restaurar dados da Empresa antiga. O reset
-administrativo local continua recuperável em `db/reset-backups`; encerramento
+administrativo local continua recuperável em `$DATA_DIR/reset-backups`; encerramento
 remoto da Empresa nunca conserva esse backup de tenant.
 
 ## Dados removidos
 
-- `db/terminal.json`: UUID/activation token e Empresa/Condomínio da ativação;
-- `db/terminal.db`: produtos, barcodes, promoções projetadas,
+`$DATA_DIR` é `./data` em desenvolvimento e `/var/lib/app247` em produção
+(sobrescrevível por `APP247_DATA_DIR`).
+
+- `$DATA_DIR/terminal.json`: UUID/activation token e Empresa/Condomínio da ativação;
+- `$DATA_DIR/terminal.db`: produtos, barcodes, promoções projetadas,
   `catalog_sync_state` e cursor transacional;
-- `database/last_sync.txt`: espelho legado do cursor;
-- `temp_checkout.png`: QR/cache temporário de checkout.
+- `$DATA_DIR/last_sync.txt`: espelho do cursor;
+- `$DATA_DIR/temp_checkout.png`: QR/cache temporário de checkout.
 
 Remover o banco SQLite inteiro mantém produtos, códigos e sync marker
 atomicamente coerentes. Na próxima ativação o banco nasce com

@@ -64,7 +64,7 @@ CREATE TABLE catalog_sync_state (
 );
 ```
 
-`schema_version` registra a versão 2 do catálogo. Ao abrir banco antigo, o migrador transacional converte preços para `TEXT(6)`, quantidades/pesos para `TEXT(3)` e transforma o antigo `produtos.codigo` em barcode principal `LEGACY`. Somente o cache é alterado; UUID/configuração em `db/terminal.json`, orientação e administração são preservados.
+`schema_version` registra a versão 2 do catálogo. Ao abrir banco antigo, o migrador transacional converte preços para `TEXT(6)`, quantidades/pesos para `TEXT(3)` e transforma o antigo `produtos.codigo` em barcode principal `LEGACY`. Somente o cache é alterado; UUID/configuração em `$DATA_DIR/terminal.json`, orientação e administração são preservados.
 
 ## Pagamento ativo
 

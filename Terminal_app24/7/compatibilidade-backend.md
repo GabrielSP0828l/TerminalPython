@@ -30,7 +30,7 @@ Voltar para [o índice](00-index.md).
 
 **Status após auditoria:** corrigido no cliente.
 
-- **Terminal atual:** qualquer `db/terminal.json` significa ativado.
+- **Terminal atual:** qualquer `$DATA_DIR/terminal.json` (`./data` em desenvolvimento, `/var/lib/app247` em produção) significa ativado.
 - **Backend atual:** possui `ativo/activated/status` e cadastro central.
 - **Impacto:** terminal removido/desativado ou arquivo inválido continua sendo tratado como válido.
 - **Correção aplicada:** o arquivo é carregado e validado; JSON inválido, identidade ausente ou flags inativas não ativam a operação. A reconciliação periódica após ativação continua futura.
